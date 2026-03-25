@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kampagne Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --surface2: #f0ede7;
+  --border: #e0dbd0;
+  --text: #1a1814;
+  --muted: #9a9080;
+  --green: #2d7a4f; --green-bg: #e6f4ec;
+  --yellow: #b45309; --yellow-bg: #fef3c7;
+  --red: #c0392b;   --red-bg: #fdecea;
+  --urgent: #dc2626;
+  --card-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 0 0 1px var(--border);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; min-height:100vh; }
+
+header {
+  background:var(--text); color:var(--bg);
+  padding:0 32px; display:flex; align-items:center; justify-content:space-between;
+  height:56px; position:sticky; top:0; z-index:200;
+}
+.logo { font-family:'Syne',sans-serif; font-weight:800; font-size:18px; letter-spacing:-0.5px; }
+.logo em { color:#c8f542; font-style:normal; }
+.header-actions { display:flex; gap:8px; align-items:center; }
+
+.app-layout { display:flex; min-height:calc(100vh - 56px); }
+
+.sidebar {
+  width:220px; background:var(--surface); border-right:1px solid var(--border);
+  flex-shrink:0; display:flex; flex-direction:column;
+  position:sticky; top:56px; height:calc(100vh - 56px); overflow-y:auto;
+}
+.sidebar-section { padding:14px 16px 6px; }
+.sidebar-label { font-size:9px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); font-weight:500; }
+.sidebar-divider { border:none; border-top:1px solid var(--border); margin:8px 0; }
+
+.company-list { padding:4px 8px 8px; }
+.company-item {
+  display:flex; align-items:center; gap:8px; padding:8px 10px;
+  border-radius:7px; cursor:pointer; transition:background 0.12s; margin-bottom:2px; font-size:12px;
+}
+.company-item:hover { background:var(--surface2); }
+.company-item.active { background:var(--text); color:var(--bg); }
+.company-avatar {
+  width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+  font-size:12px; font-family:'Syne',sans-serif; font-weight:700; flex-shrink:0; background:var(--surface2);
+}
+.company-item.active .company-avatar { background:rgba(255,255,255,0.15); }
+.company-name { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.company-badge { font-size:9px; background:rgba(200,245,66,0.2); color:var(--text); padding:2px 5px; border-radius:10px; flex-shrink:0; }
+.company-item.active .company-badge { background:rgba(255,255,255,0.15); color:var(--bg); }
+
+.platform-list { padding:4px 8px 12px; }
+.platform-sidebar-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:7px; font-size:11px; margin-bottom:2px; }
+.platform-emoji { font-size:14px; flex-shrink:0; }
+.platform-sidebar-name { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.platform-sidebar-delete { background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; opacity:0; transition:opacity 0.1s; padding:0 2px; }
+.platform-sidebar-item:hover .platform-sidebar-delete { opacity:1; }
+.platform-sidebar-delete:hover { color:var(--red); }
+
+.main-content { flex:1; min-width:0; }
+
+.platform-bar {
+  background:var(--surface); border-bottom:1px solid var(--border);
+  padding:0 28px; display:flex; align-items:center; justify-content:space-between;
+  min-height:52px; overflow-x:auto;
+}
+.platform-tabs { display:flex; gap:0; flex-shrink:0; }
+.platform-tab {
+  font-family:'DM Mono',monospace; font-size:12px; padding:14px 18px;
+  border:none; background:transparent; cursor:pointer; color:var(--muted);
+  border-bottom:2px solid transparent; transition:all 0.12s;
+  display:flex; align-items:center; gap:6px;
+  text-transform:uppercase; letter-spacing:0.5px; margin-bottom:-1px;
+  white-space:nowrap; flex-shrink:0;
+}
+.platform-tab:hover { color:var(--text); }
+.platform-tab.active { color:var(--text); border-bottom-color:var(--text); font-weight:500; }
+.platform-count { font-size:9px; padding:1px 5px; border-radius:8px; background:var(--surface2); color:var(--muted); }
+.bar-right { display:flex; gap:8px; align-items:center; flex-shrink:0; margin-left:12px; }
+
+.toolbar {
+  padding:12px 28px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  border-bottom:1px solid var(--border); background:var(--surface);
+}
+.search-box {
+  background:var(--bg); border:1px solid var(--border); border-radius:7px;
+  padding:7px 12px; font-family:'DM Mono',monospace; font-size:12px; color:var(--text); width:180px;
+}
+.search-box::placeholder { color:var(--muted); }
+.search-box:focus { outline:none; border-color:var(--text); }
+
+.sort-select {
+  background:var(--bg); border:1px solid var(--border); border-radius:7px;
+  padding:7px 12px; font-family:'DM Mono',monospace; font-size:11px; color:var(--text); cursor:pointer;
+}
+.sort-select:focus { outline:none; }
+
+.spend-filter {
+  display:flex; align-items:center; gap:6px;
+  background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:4px 10px;
+}
+.spend-filter label { font-size:10px; color:var(--muted); white-space:nowrap; }
+.spend-input { width:68px; background:transparent; border:none; font-family:'DM Mono',monospace; font-size:11px; color:var(--text); padding:2px 0; }
+.spend-input:focus { outline:none; }
+.spend-sep { font-size:10px; color:var(--muted); }
+
+.filter-pills { display:flex; gap:4px; flex-wrap:wrap; }
+.status-pill {
+  font-family:'DM Mono',monospace; font-size:10px; padding:5px 10px;
+  border-radius:20px; border:1px solid var(--border); background:var(--bg);
+  color:var(--muted); cursor:pointer; transition:all 0.1s;
+  text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap;
+}
+.status-pill.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+
+#board { padding:20px 28px 40px; display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:16px; align-items:start; }
+
+.empty-state { grid-column:1/-1; text-align:center; padding:80px 20px; color:var(--muted); }
+.empty-icon { font-size:40px; margin-bottom:14px; }
+.empty-state h3 { font-family:'Syne',sans-serif; font-size:18px; color:var(--text); margin-bottom:6px; }
+.empty-state p { font-size:12px; }
+
+.no-company { flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; color:var(--muted); padding:60px; }
+.no-company h2 { font-family:'Syne',sans-serif; font-size:22px; color:var(--text); }
+.no-company p { font-size:12px; text-align:center; max-width:300px; }
+
+.campaign-card {
+  background:var(--surface); border-radius:10px; box-shadow:var(--card-shadow);
+  overflow:hidden; transition:transform 0.15s,box-shadow 0.15s; animation:fadeUp 0.25s ease both;
+}
+.campaign-card:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,0.1),0 0 0 1px var(--border); }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+.card-urgency-strip { height:3px; width:100%; }
+.urgency-overdue { background:var(--urgent); }
+.urgency-soon    { background:var(--yellow); }
+.urgency-ok      { background:transparent; }
+
+.card-header { padding:14px 16px 12px; border-bottom:1px solid var(--border); }
+.card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.card-platform-badge { font-size:10px; font-weight:500; padding:3px 8px; border-radius:4px; display:flex; align-items:center; gap:4px; flex-shrink:0; }
+.card-name { font-family:'Syne',sans-serif; font-weight:700; font-size:14px; line-height:1.3; flex:1; min-width:0; }
+.card-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.status-badge { font-size:9px; font-weight:600; padding:2px 7px; border-radius:20px; text-transform:uppercase; letter-spacing:0.5px; }
+.status-active { background:var(--green-bg); color:var(--green); }
+.status-paused { background:var(--yellow-bg); color:var(--yellow); }
+.status-ended  { background:var(--red-bg); color:var(--red); }
+.followup-chip { font-size:10px; color:var(--muted); display:flex; align-items:center; gap:4px; }
+.followup-chip.overdue { color:var(--urgent); font-weight:500; }
+.followup-chip.soon    { color:var(--yellow); font-weight:500; }
+
+.card-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border-bottom:1px solid var(--border); }
+.metric { background:var(--surface); padding:10px 6px; text-align:center; }
+.metric-val { font-family:'Syne',sans-serif; font-weight:700; font-size:13px; display:block; }
+.metric-val.spend-val { color:var(--red); }
+.metric-label { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; display:block; margin-top:2px; }
+
+.card-notes { padding:12px 16px; }
+.notes-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.notes-title { font-size:9px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+.note-list { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; }
+.note-item { background:var(--surface2); border-radius:6px; padding:8px 10px; font-size:11.5px; line-height:1.5; position:relative; }
+.note-date { font-size:9px; color:var(--muted); margin-top:4px; }
+.note-delete { position:absolute; top:6px; right:6px; background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; opacity:0; transition:opacity 0.1s; }
+.note-item:hover .note-delete { opacity:1; }
+.note-delete:hover { color:var(--red); }
+.no-notes { font-size:11px; color:var(--muted); font-style:italic; text-align:center; padding:6px 0; }
+.add-note-row { display:flex; gap:6px; margin-top:8px; }
+.note-input { flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:7px 10px; color:var(--text); font-family:'DM Mono',monospace; font-size:11.5px; resize:none; min-height:34px; max-height:70px; }
+.note-input:focus { outline:none; border-color:var(--text); }
+.btn-add-note { background:var(--text); color:var(--bg); border:none; border-radius:6px; padding:7px 11px; font-size:16px; cursor:pointer; align-self:flex-end; transition:background 0.1s; flex-shrink:0; }
+.btn-add-note:hover { background:#333; }
+
+.summary-box { margin:0 16px 12px; background:#f0f4ff; border:1px solid #c7d5fc; border-radius:8px; padding:12px; font-size:12px; line-height:1.7; display:none; }
+.summary-box.visible { display:block; animation:fadeUp 0.2s ease; }
+.summary-title { font-size:9px; text-transform:uppercase; letter-spacing:1px; color:#4060d0; margin-bottom:6px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+.summary-close { background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; }
+
+.last-followup-row { padding:8px 16px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--surface2); }
+.last-followup-label { font-size:10px; color:var(--muted); display:flex; align-items:center; gap:5px; white-space:nowrap; }
+.last-followup-label.stale-warn   { color:var(--yellow); }
+.last-followup-label.stale-danger { color:var(--urgent); }
+.btn-log-followup { font-family:'DM Mono',monospace; font-size:10px; padding:4px 10px; border-radius:5px; border:1px solid var(--border); background:var(--surface); color:var(--text); cursor:pointer; white-space:nowrap; transition:all 0.12s; flex-shrink:0; }
+.btn-log-followup:hover { background:var(--green-bg); border-color:var(--green); color:var(--green); }
+
+.card-footer { border-top:1px solid var(--border); padding:8px 12px; display:flex; gap:6px; align-items:center; }
+.btn-summarize { flex:1; font-family:'DM Mono',monospace; font-size:10px; padding:6px 10px; border-radius:6px; border:1px solid #c7d5fc; background:#f0f4ff; color:#4060d0; cursor:pointer; transition:all 0.12s; text-transform:uppercase; letter-spacing:0.5px; }
+.btn-summarize:hover { background:#4060d0; color:#fff; }
+.btn-summarize:disabled { opacity:0.4; cursor:not-allowed; }
+.btn-icon { background:none; border:1px solid var(--border); border-radius:6px; color:var(--muted); cursor:pointer; padding:6px 9px; font-size:13px; transition:all 0.1s; }
+.btn-icon:hover { color:var(--text); border-color:var(--muted); }
+
+.btn { font-family:'DM Mono',monospace; font-size:11px; padding:8px 16px; border-radius:6px; border:none; cursor:pointer; transition:all 0.12s; text-transform:uppercase; letter-spacing:0.5px; display:inline-flex; align-items:center; gap:5px; }
+.btn-primary { background:#c8f542; color:var(--text); font-weight:600; }
+.btn-primary:hover { background:#b8e030; }
+.btn-white { background:var(--surface); color:var(--text); border:1px solid var(--border); }
+.btn-white:hover { background:var(--surface2); }
+.btn-ghost { background:transparent; color:rgba(200,245,66,0.8); border:1px solid rgba(200,245,66,0.3); }
+.btn-ghost:hover { background:rgba(200,245,66,0.1); color:#c8f542; }
+.btn-danger { background:var(--red-bg); color:var(--red); border:1px solid #fca5a5; }
+.btn-danger:hover { background:var(--red); color:#fff; }
+.btn-sm { padding:5px 10px; font-size:10px; }
+
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:300; display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity 0.2s; }
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal { background:var(--surface); border-radius:12px; width:100%; max-width:500px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,0.2); transform:translateY(16px); transition:transform 0.2s; max-height:90vh; overflow-y:auto; }
+.modal-overlay.open .modal { transform:translateY(0); }
+.modal-title { font-family:'Syne',sans-serif; font-weight:800; font-size:20px; margin-bottom:22px; }
+.form-group { margin-bottom:14px; }
+label { display:block; font-size:9px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:5px; }
+input[type=text],input[type=number],input[type=date],select,textarea { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:7px; padding:9px 12px; color:var(--text); font-family:'DM Mono',monospace; font-size:12px; transition:border-color 0.12s; }
+input:focus,select:focus,textarea:focus { outline:none; border-color:var(--text); }
+select option { background:var(--surface); }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.modal-footer { display:flex; gap:8px; margin-top:22px; justify-content:flex-end; }
+
+.platform-selector-grid { display:flex; flex-wrap:wrap; gap:6px; }
+.platform-opt { padding:7px 12px; border-radius:7px; border:2px solid var(--border); background:var(--surface2); cursor:pointer; font-family:'DM Mono',monospace; font-size:11px; transition:all 0.12s; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+.platform-opt:hover { border-color:var(--muted); }
+.platform-opt.selected { border-width:2px; }
+
+.emoji-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+.emoji-btn { width:32px; height:32px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; transition:all 0.1s; }
+.emoji-btn.selected { border-color:var(--text); background:var(--surface2); outline:2px solid var(--text); }
+
+.color-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+.color-swatch { width:24px; height:24px; border-radius:50%; cursor:pointer; border:2px solid transparent; transition:all 0.1s; }
+.color-swatch.selected { border-color:var(--text); transform:scale(1.2); }
+
+@keyframes spin { to{transform:rotate(360deg)} }
+.spinner { display:inline-block; width:10px; height:10px; border:2px solid rgba(64,96,208,0.3); border-top-color:#4060d0; border-radius:50%; animation:spin 0.6s linear infinite; vertical-align:middle; margin-right:4px; }
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Kampagne<em>Board</em></div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="openPlatformModal()">⚙ Platforme</button>
+    <button class="btn btn-ghost" onclick="openCompanyModal()">+ Nyt Firma</button>
+    <button class="btn btn-primary" onclick="openCampaignModal()">+ Ny Kampagne</button>
+  </div>
+</header>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-section"><span class="sidebar-label">Firmaer</span></div>
+    <div class="company-list" id="companyList"></div>
+    <hr class="sidebar-divider">
+    <div class="sidebar-section"><span class="sidebar-label">Platforme</span></div>
+    <div class="platform-list" id="platformList"></div>
+  </aside>
+
+  <div class="main-content">
+    <div class="no-company" id="noCompany">
+      <div style="font-size:40px">🏢</div>
+      <h2>Vælg et firma</h2>
+      <p>Vælg et firma i venstre side, eller opret et nyt for at komme i gang.</p>
+      <button class="btn btn-primary" style="margin-top:8px" onclick="openCompanyModal()">+ Opret firma</button>
+    </div>
+
+    <div id="companyView" style="display:none">
+      <div class="platform-bar">
+        <div class="platform-tabs" id="platformTabs"></div>
+        <div class="bar-right">
+          <span id="companyTitle" style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;"></span>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <input class="search-box" type="text" id="searchInput" placeholder="Søg kampagner..." oninput="renderBoard()">
+
+        <select class="sort-select" id="sortSelect" onchange="renderBoard()">
+          <option value="followup">Sorter: Næste opfølgning</option>
+          <option value="lastFollowup">Sorter: Sidst fulgt op</option>
+          <option value="spend_desc">Sorter: Spend ↓ høj→lav</option>
+          <option value="spend_asc">Sorter: Spend ↑ lav→høj</option>
+          <option value="name">Sorter: Navn</option>
+          <option value="status">Sorter: Status</option>
+          <option value="created">Sorter: Nyeste</option>
+        </select>
+
+        <div class="spend-filter">
+          <label>Spend</label>
+          <input class="spend-input" type="number" id="spendMin" placeholder="Min" oninput="renderBoard()">
+          <span class="spend-sep">–</span>
+          <input class="spend-input" type="number" id="spendMax" placeholder="Max" oninput="renderBoard()">
+          <span style="font-size:10px;color:var(--muted)">kr</span>
+        </div>
+
+        <div class="filter-pills">
+          <button class="status-pill active" onclick="setStatusFilter('all',this)">Alle</button>
+          <button class="status-pill" onclick="setStatusFilter('active',this)">Aktiv</button>
+          <button class="status-pill" onclick="setStatusFilter('paused',this)">Pause</button>
+          <button class="status-pill" onclick="setStatusFilter('ended',this)">Afsluttet</button>
+          <button class="status-pill" onclick="setStatusFilter('stale14',this)">+14 dage siden</button>
+          <button class="status-pill" onclick="setStatusFilter('stale30',this)">+30 dage siden</button>
+          <button class="status-pill" onclick="setStatusFilter('never',this)">Aldrig fulgt op</button>
+        </div>
+      </div>
+
+      <div id="board"></div>
+    </div>
+  </div>
+</div>
+
+<!-- COMPANY MODAL -->
+<div class="modal-overlay" id="companyModalOverlay" onclick="closeBgCompany(event)">
+  <div class="modal">
+    <div class="modal-title">Nyt Firma</div>
+    <div class="form-group">
+      <label>Firmanavn</label>
+      <input type="text" id="cName" placeholder="f.eks. Møllers Bageri">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-white" onclick="closeCompanyModal()">Annuller</button>
+      <button class="btn btn-primary" onclick="saveCompany()">Gem Firma</button>
+    </div>
+  </div>
+</div>
+
+<!-- PLATFORM MODAL -->
+<div class="modal-overlay" id="platformModalOverlay" onclick="closeBgPlatform(event)">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-title">Administrer Platforme</div>
+    <div id="existingPlatforms" style="margin-bottom:18px"></div>
+    <hr style="border:none;border-top:1px solid var(--border);margin-bottom:18px">
+    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:14px">Tilføj ny platform</div>
+    <div class="form-group">
+      <label>Navn</label>
+      <input type="text" id="pName" placeholder="f.eks. TikTok Ads, Pinterest...">
+    </div>
+    <div class="form-group">
+      <label>Ikon</label>
+      <div class="emoji-row" id="emojiPicker"></div>
+    </div>
+    <div class="form-group">
+      <label>Farve</label>
+      <div class="color-row" id="colorPicker"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-white" onclick="closePlatformModal()">Luk</button>
+      <button class="btn btn-primary" onclick="savePlatform()">+ Tilføj Platform</button>
+    </div>
+  </div>
+</div>
+
+<!-- CAMPAIGN MODAL -->
+<div class="modal-overlay" id="campaignModalOverlay" onclick="closeBgCampaign(event)">
+  <div class="modal">
+    <div class="modal-title" id="campaignModalTitle">Ny Kampagne</div>
+
+    <div class="form-group">
+      <label>Platform</label>
+      <div class="platform-selector-grid" id="platformSelectorGrid"></div>
+    </div>
+
+    <div class="form-group">
+      <label>Kampagnenavn</label>
+      <input type="text" id="fName" placeholder="f.eks. Forårssalg – Search">
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Dagligt Budget (DKK)</label>
+        <input type="number" id="fBudget" placeholder="500">
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="fStatus">
+          <option value="active">Aktiv</option>
+          <option value="paused">Pause</option>
+          <option value="ended">Afsluttet</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Visninger</label>
+        <input type="text" id="fImpressions" placeholder="12.400">
+      </div>
+      <div class="form-group">
+        <label>Klik</label>
+        <input type="text" id="fClicks" placeholder="840">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Spend (DKK)</label>
+        <input type="number" id="fSpend" placeholder="3.200">
+      </div>
+      <div class="form-group">
+        <label>Ekstra KPI (valgfri)</label>
+        <input type="text" id="fExtra" placeholder="f.eks. 3.2x ROAS">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Næste Opfølgning</label>
+        <input type="date" id="fFollowup">
+      </div>
+      <div class="form-group">
+        <label>Sidst Fulgt Op</label>
+        <input type="date" id="fLastFollowup">
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="btnDeleteCampaign" onclick="deleteCampaignFromModal()" style="display:none;margin-right:auto">🗑 Slet</button>
+      <button class="btn btn-white" onclick="closeCampaignModal()">Annuller</button>
+      <button class="btn btn-primary" onclick="saveCampaign()">Gem Kampagne</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_PLATFORMS = [
+  { id:'google',   name:'Google Ads',   emoji:'🔵', color:'#4285f4' },
+  { id:'facebook', name:'Facebook Ads', emoji:'🔷', color:'#1877f2' },
+  { id:'tiktok',   name:'TikTok Ads',   emoji:'🎵', color:'#010101' },
+  { id:'linkedin', name:'LinkedIn Ads', emoji:'💼', color:'#0a66c2' },
+  { id:'snapchat', name:'Snapchat Ads', emoji:'👻', color:'#f4c430' },
+];
+const EMOJI_OPTIONS = ['🔵','🔷','🟢','🟡','🔴','🟠','⚡','🎯','📊','📱','💡','🛍','🎵','💼','👻','🚀','🌟','🎬','📧','🤖','📌','🏷','🔔','💰','🎪'];
+const COLOR_OPTIONS  = ['#4285f4','#1877f2','#010101','#0a66c2','#e1306c','#ff0000','#34a853','#fbbc04','#ea4335','#7c3aed','#db2777','#059669','#d97706','#0891b2','#64748b','#c026d3','#0ea5e9','#f97316'];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let state = JSON.parse(localStorage.getItem('kb4_state') || 'null') || { companies:[], campaigns:[], platforms:[] };
+if (!state.platforms) state.platforms = [];
+DEFAULT_PLATFORMS.forEach(dp => { if (!state.platforms.find(p=>p.id===dp.id)) state.platforms.push({...dp}); });
+
+let selectedCompanyId = null;
+let selectedPlatformFilter = 'all';
+let selectedStatusFilter = 'all';
+let editingCampaignId = null;
+let modalPlatformId = state.platforms[0]?.id || 'google';
+let pickedEmoji = EMOJI_OPTIONS[0];
+let pickedColor = COLOR_OPTIONS[0];
+
+// ─── SEED ────────────────────────────────────────────────────────────────────
+if (!state.companies.length) {
+  const c1=uid(), c2=uid();
+  const d=(n)=>{ const x=new Date(); x.setDate(x.getDate()+n); return fmtDate(x); };
+  state.companies=[{id:c1,name:'Møllers Bageri'},{id:c2,name:'Nordic Fitness'}];
+  state.campaigns=[
+    {id:uid(),companyId:c1,platform:'google',name:'Forårssalg – Search',status:'active',budget:'800',impressions:'22.600',clicks:'3.180',spend:4200,extra:'4.1x ROAS',followup:d(1),lastFollowup:d(-7),notes:[{id:uid(),text:'Tilføjet 12 negative søgeord. Trafik reduceret med 18%.',date:fmt(new Date(Date.now()-7*864e5))}],created:Date.now()-5*864e5},
+    {id:uid(),companyId:c1,platform:'facebook',name:'Brand Awareness – Feed',status:'active',budget:'500',impressions:'48.200',clicks:'1.240',spend:1800,extra:'2.8% CTR',followup:d(7),lastFollowup:'',notes:[{id:uid(),text:'CTR faldende — kreativ opdatering planlagt.',date:fmt(new Date(Date.now()-7*864e5))}],created:Date.now()-10*864e5},
+    {id:uid(),companyId:c2,platform:'google',name:'Protein – Shopping',status:'paused',budget:'400',impressions:'9.800',clicks:'520',spend:850,extra:'1.9x ROAS',followup:d(-3),lastFollowup:'',notes:[{id:uid(),text:'Lav ROAS. Gennemgå produktfeed.',date:fmt(new Date(Date.now()-7*864e5))}],created:Date.now()-15*864e5},
+    {id:uid(),companyId:c2,platform:'tiktok',name:'Summer Vibes – Video',status:'active',budget:'300',impressions:'120.000',clicks:'2.400',spend:2100,extra:'3.5% VTR',followup:d(5),lastFollowup:d(0),notes:[],created:Date.now()-3*864e5},
+  ];
+  save();
+}
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function fmt(d){ return d.toLocaleDateString('da-DK',{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDate(d){ return d.toISOString().slice(0,10); }
+function save(){ localStorage.setItem('kb4_state',JSON.stringify(state)); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function getPlatform(id){ return state.platforms.find(p=>p.id===id)||{name:id,emoji:'📣',color:'#888'}; }
+function spendNum(c){ return parseFloat(c.spend)||0; }
+
+function daysSince(ds){
+  if(!ds) return null;
+  const t=new Date(); t.setHours(0,0,0,0);
+  return Math.floor((t-new Date(ds))/86400000);
+}
+function followupUrgency(ds){
+  if(!ds) return 'ok';
+  const t=new Date(); t.setHours(0,0,0,0);
+  const diff=Math.floor((new Date(ds)-t)/86400000);
+  return diff<0?'overdue':diff<=3?'soon':'ok';
+}
+function followupLabel(ds){
+  if(!ds) return '';
+  const t=new Date(); t.setHours(0,0,0,0);
+  const diff=Math.floor((new Date(ds)-t)/86400000);
+  const d=fmt(new Date(ds));
+  if(diff<0)  return `Overskredet (${d})`;
+  if(diff===0) return 'I dag';
+  if(diff===1) return 'I morgen';
+  if(diff<=3)  return `Om ${diff} dage (${d})`;
+  return d;
+}
+function lastFollowupRowHTML(c){
+  const days=daysSince(c.lastFollowup);
+  let cls='',txt='';
+  if(days===null){txt='Ingen registreret opfølgning';cls='stale-danger';}
+  else if(days===0){txt='Fulgt op i dag ✓';}
+  else if(days===1){txt='Sidst fulgt op: i går';}
+  else if(days<=7){txt=`Sidst fulgt op: ${days} dage siden`;}
+  else if(days<=14){txt=`Sidst fulgt op: ${days} dage siden`;cls='stale-warn';}
+  else{txt=`Sidst fulgt op: ${days} dage siden`;cls='stale-danger';}
+  return `<div class="last-followup-row">
+    <span class="last-followup-label ${cls}">🕐 <strong>${txt}</strong></span>
+    <button class="btn-log-followup" onclick="logFollowup('${c.id}')">✓ Log opfølgning</button>
+  </div>`;
+}
+
+// ─── SIDEBAR ─────────────────────────────────────────────────────────────────
+function renderSidebar(){
+  document.getElementById('companyList').innerHTML = !state.companies.length
+    ? `<div style="padding:10px;font-size:11px;color:var(--muted);text-align:center">Ingen firmaer endnu</div>`
+    : state.companies.map(c=>{
+        const count=state.campaigns.filter(x=>x.companyId===c.id).length;
+        const act=selectedCompanyId===c.id?'active':'';
+        const initials=c.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+        return `<div class="company-item ${act}" onclick="selectCompany('${c.id}')">
+          <div class="company-avatar">${initials}</div>
+          <span class="company-name">${esc(c.name)}</span>
+          <span class="company-badge">${count}</span>
+        </div>`;
+      }).join('');
+
+  document.getElementById('platformList').innerHTML = state.platforms.map(p=>
+    `<div class="platform-sidebar-item">
+      <span class="platform-emoji">${p.emoji}</span>
+      <span class="platform-sidebar-name" style="color:${p.color}">${esc(p.name)}</span>
+      ${!DEFAULT_PLATFORMS.find(d=>d.id===p.id)
+        ?`<button class="platform-sidebar-delete" onclick="deletePlatform('${p.id}')" title="Slet">×</button>`:''}
+    </div>`).join('');
+}
+
+function selectCompany(id){
+  selectedCompanyId=id;
+  selectedPlatformFilter='all';
+  selectedStatusFilter='all';
+  document.querySelectorAll('.status-pill').forEach((p,i)=>p.classList.toggle('active',i===0));
+  renderSidebar();
+  document.getElementById('noCompany').style.display='none';
+  document.getElementById('companyView').style.display='block';
+  const co=state.companies.find(c=>c.id===id);
+  document.getElementById('companyTitle').textContent=co?.name||'';
+  renderPlatformTabs();
+  renderBoard();
+}
+
+// ─── PLATFORM TABS ───────────────────────────────────────────────────────────
+function renderPlatformTabs(){
+  const all=state.campaigns.filter(c=>c.companyId===selectedCompanyId);
+  let html=`<button class="platform-tab ${selectedPlatformFilter==='all'?'active':''}" onclick="setPlatformFilter('all')">
+    ◉ Alle <span class="platform-count">${all.length}</span>
+  </button>`;
+  state.platforms.forEach(p=>{
+    const count=all.filter(c=>c.platform===p.id).length;
+    if(!count && selectedPlatformFilter!==p.id) return;
+    const act=selectedPlatformFilter===p.id;
+    html+=`<button class="platform-tab ${act?'active':''}" onclick="setPlatformFilter('${p.id}')"
+      style="${act?`color:${p.color};border-bottom-color:${p.color}`:''}">
+      ${p.emoji} ${esc(p.name)} <span class="platform-count">${count}</span>
+    </button>`;
+  });
+  document.getElementById('platformTabs').innerHTML=html;
+}
+function setPlatformFilter(p){ selectedPlatformFilter=p; renderPlatformTabs(); renderBoard(); }
+function setStatusFilter(s,el){
+  selectedStatusFilter=s;
+  document.querySelectorAll('.status-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderBoard();
+}
+
+// ─── BOARD ───────────────────────────────────────────────────────────────────
+function renderBoard(){
+  if(!selectedCompanyId) return;
+  const q=(document.getElementById('searchInput')?.value||'').toLowerCase();
+  const sort=document.getElementById('sortSelect')?.value||'followup';
+  const spendMin=parseFloat(document.getElementById('spendMin')?.value)||null;
+  const spendMax=parseFloat(document.getElementById('spendMax')?.value)||null;
+
+  let camps=state.campaigns.filter(c=>c.companyId===selectedCompanyId);
+  renderPlatformTabs();
+
+  if(selectedPlatformFilter!=='all') camps=camps.filter(c=>c.platform===selectedPlatformFilter);
+  if(selectedStatusFilter==='stale14') camps=camps.filter(c=>{const d=daysSince(c.lastFollowup);return d===null||d>=14;});
+  else if(selectedStatusFilter==='stale30') camps=camps.filter(c=>{const d=daysSince(c.lastFollowup);return d===null||d>=30;});
+  else if(selectedStatusFilter==='never') camps=camps.filter(c=>!c.lastFollowup);
+  else if(selectedStatusFilter!=='all') camps=camps.filter(c=>c.status===selectedStatusFilter);
+  if(q) camps=camps.filter(c=>c.name.toLowerCase().includes(q));
+  if(spendMin!==null) camps=camps.filter(c=>spendNum(c)>=spendMin);
+  if(spendMax!==null) camps=camps.filter(c=>spendNum(c)<=spendMax);
+
+  camps=[...camps].sort((a,b)=>{
+    if(sort==='spend_desc') return spendNum(b)-spendNum(a);
+    if(sort==='spend_asc')  return spendNum(a)-spendNum(b);
+    if(sort==='lastFollowup'){
+      const da=daysSince(a.lastFollowup),db=daysSince(b.lastFollowup);
+      if(da===null&&db===null)return 0; if(da===null)return -1; if(db===null)return 1;
+      return db-da;
+    }
+    if(sort==='followup'){
+      const ua=followupUrgency(a.followup),ub=followupUrgency(b.followup);
+      const ord={overdue:0,soon:1,ok:2};
+      if(ord[ua]!==ord[ub])return ord[ua]-ord[ub];
+      if(a.followup&&b.followup)return new Date(a.followup)-new Date(b.followup);
+      return a.followup?-1:b.followup?1:0;
+    }
+    if(sort==='name')return a.name.localeCompare(b.name,'da');
+    if(sort==='status')return a.status.localeCompare(b.status);
+    if(sort==='created')return(b.created||0)-(a.created||0);
+    return 0;
+  });
+
+  const board=document.getElementById('board');
+  if(!camps.length){
+    board.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><h3>Ingen kampagner</h3><p>Klik "+ Ny Kampagne" for at tilføje en.</p></div>`;
+    return;
+  }
+  board.innerHTML=camps.map(c=>cardHTML(c)).join('');
+}
+
+function cardHTML(c){
+  const urg=followupUrgency(c.followup);
+  const urgCls=urg==='overdue'?'urgency-overdue':urg==='soon'?'urgency-soon':'urgency-ok';
+  const fl=followupLabel(c.followup);
+  const flCls=urg==='overdue'?'overdue':urg==='soon'?'soon':'';
+  const sCls={active:'status-active',paused:'status-paused',ended:'status-ended'}[c.status];
+  const sLbl={active:'Aktiv',paused:'Pause',ended:'Afsluttet'}[c.status];
+  const pl=getPlatform(c.platform);
+  const spendFmt=c.spend?Number(c.spend).toLocaleString('da-DK')+' kr':'—';
+  const notesHTML=c.notes?.length
+    ?c.notes.map(n=>`<div class="note-item"><button class="note-delete" onclick="deleteNote('${c.id}','${n.id}')">×</button>${esc(n.text)}<div class="note-date">${n.date}</div></div>`).join('')
+    :`<div class="no-notes">Ingen noter endnu</div>`;
+  return `<div class="campaign-card" id="card-${c.id}">
+    <div class="card-urgency-strip ${urgCls}"></div>
+    <div class="card-header">
+      <div class="card-top">
+        <div class="card-name">${esc(c.name)}</div>
+        <span class="card-platform-badge" style="background:${pl.color}18;color:${pl.color}">${pl.emoji} ${esc(pl.name)}</span>
+      </div>
+      <div class="card-meta">
+        <span class="status-badge ${sCls}">${sLbl}</span>
+        ${fl?`<span class="followup-chip ${flCls}">🗓 ${esc(fl)}</span>`:''}
+        <span style="font-size:10px;color:var(--muted)">${Number(c.budget||0).toLocaleString('da-DK')} kr/dag</span>
+      </div>
+    </div>
+    <div class="card-metrics">
+      <div class="metric"><span class="metric-val">${esc(c.impressions||'—')}</span><span class="metric-label">Visninger</span></div>
+      <div class="metric"><span class="metric-val">${esc(c.clicks||'—')}</span><span class="metric-label">Klik</span></div>
+      <div class="metric"><span class="metric-val spend-val">${spendFmt}</span><span class="metric-label">Spend</span></div>
+      <div class="metric"><span class="metric-val">${esc(c.extra||'—')}</span><span class="metric-label">KPI</span></div>
+    </div>
+    <div class="card-notes">
+      <div class="notes-header"><span class="notes-title">📝 Noter (${c.notes?.length||0})</span></div>
+      <div class="note-list" id="notes-${c.id}">${notesHTML}</div>
+      <div class="add-note-row">
+        <textarea class="note-input" id="noteInput-${c.id}" placeholder="Tilføj en note..." rows="1" onkeydown="noteKeydown(event,'${c.id}')"></textarea>
+        <button class="btn-add-note" onclick="addNote('${c.id}')">+</button>
+      </div>
+    </div>
+    <div class="summary-box" id="summary-${c.id}">
+      <div class="summary-title">✦ AI Opsummering <button class="summary-close" onclick="closeSummary('${c.id}')">×</button></div>
+      <div id="summaryText-${c.id}"></div>
+    </div>
+    ${lastFollowupRowHTML(c)}
+    <div class="card-footer">
+      <button class="btn-summarize" id="sumBtn-${c.id}" onclick="summarize('${c.id}')" ${!c.notes?.length?'disabled':''}>✦ Opsummer noter</button>
+      <button class="btn-icon" onclick="openCampaignModal('${c.id}')" title="Rediger">✏️</button>
+    </div>
+  </div>`;
+}
+
+// ─── NOTES + FOLLOWUP ────────────────────────────────────────────────────────
+function noteKeydown(e,id){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();addNote(id);}}
+function addNote(id){
+  const inp=document.getElementById(`noteInput-${id}`);
+  const text=inp.value.trim(); if(!text)return;
+  const c=state.campaigns.find(x=>x.id===id);
+  if(!c.notes)c.notes=[];
+  c.notes.push({id:uid(),text,date:fmt(new Date())});
+  save();renderBoard();
+  setTimeout(()=>{const el=document.getElementById(`noteInput-${id}`);if(el)el.focus();},50);
+}
+function deleteNote(cid,nid){
+  const c=state.campaigns.find(x=>x.id===cid);
+  c.notes=c.notes.filter(n=>n.id!==nid);save();renderBoard();
+}
+function logFollowup(id){
+  state.campaigns.find(x=>x.id===id).lastFollowup=fmtDate(new Date());
+  save();renderBoard();
+}
+
+// ─── SUMMARIZE ───────────────────────────────────────────────────────────────
+async function summarize(id){
+  const c=state.campaigns.find(x=>x.id===id);if(!c.notes?.length)return;
+  const btn=document.getElementById(`sumBtn-${id}`),box=document.getElementById(`summary-${id}`),txt=document.getElementById(`summaryText-${id}`);
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>Analyserer...';
+  box.classList.add('visible');txt.innerHTML='<span class="spinner"></span> Genererer...';
+  const pl=getPlatform(c.platform);
+  const notesText=c.notes.map((n,i)=>`Note ${i+1} (${n.date}): ${n.text}`).join('\n');
+  const prompt=`Du er en ${pl.name} ekspert. Kampagnen hedder "${c.name}"${c.spend?`, spend: ${c.spend} DKK`:''}. Noter:\n\n${notesText}\n\nGiv en kort, konkret opsummering på dansk (3-5 sætninger) med vigtigste indsigter og næste skridt.`;
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]})});
+    const data=await res.json();
+    txt.innerHTML=(data.content?.map(b=>b.text||'').join('')||'Fejl.').replace(/\n/g,'<br>');
+  }catch(e){txt.innerHTML='⚠️ Kunne ikke forbinde til AI.';}
+  btn.disabled=false;btn.innerHTML='✦ Opsummer noter';
+}
+function closeSummary(id){document.getElementById(`summary-${id}`)?.classList.remove('visible');}
+
+// ─── COMPANY MODAL ───────────────────────────────────────────────────────────
+function openCompanyModal(){
+  document.getElementById('cName').value='';
+  document.getElementById('companyModalOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('cName').focus(),100);
+}
+function closeCompanyModal(){document.getElementById('companyModalOverlay').classList.remove('open');}
+function closeBgCompany(e){if(e.target===document.getElementById('companyModalOverlay'))closeCompanyModal();}
+function saveCompany(){
+  const name=document.getElementById('cName').value.trim();
+  if(!name){alert('Firmanavn er påkrævet.');return;}
+  const nc={id:uid(),name};state.companies.push(nc);save();
+  closeCompanyModal();renderSidebar();selectCompany(nc.id);
+}
+
+// ─── PLATFORM MODAL ──────────────────────────────────────────────────────────
+function openPlatformModal(){
+  pickedEmoji=EMOJI_OPTIONS[0];pickedColor=COLOR_OPTIONS[0];
+  document.getElementById('pName').value='';
+  renderEmojiPicker();renderColorPicker();renderExistingPlatforms();
+  document.getElementById('platformModalOverlay').classList.add('open');
+}
+function closePlatformModal(){document.getElementById('platformModalOverlay').classList.remove('open');}
+function closeBgPlatform(e){if(e.target===document.getElementById('platformModalOverlay'))closePlatformModal();}
+
+function renderEmojiPicker(){
+  document.getElementById('emojiPicker').innerHTML=EMOJI_OPTIONS.map(e=>
+    `<button class="emoji-btn ${e===pickedEmoji?'selected':''}" onclick="pickEmoji('${e}')">${e}</button>`).join('');
+}
+function renderColorPicker(){
+  document.getElementById('colorPicker').innerHTML=COLOR_OPTIONS.map(c=>
+    `<div class="color-swatch ${c===pickedColor?'selected':''}" style="background:${c}" onclick="pickColor('${c}')"></div>`).join('');
+}
+function renderExistingPlatforms(){
+  document.getElementById('existingPlatforms').innerHTML=
+    `<div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Eksisterende platforme</div>`+
+    state.platforms.map(p=>
+      `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
+        <span style="font-size:16px">${p.emoji}</span>
+        <span style="flex:1;color:${p.color};font-weight:500">${esc(p.name)}</span>
+        ${!DEFAULT_PLATFORMS.find(d=>d.id===p.id)
+          ?`<button class="btn btn-sm btn-danger" onclick="deletePlatform('${p.id}')">Slet</button>`
+          :`<span style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">Standard</span>`}
+      </div>`).join('');
+}
+function pickEmoji(e){pickedEmoji=e;renderEmojiPicker();}
+function pickColor(c){pickedColor=c;renderColorPicker();}
+function savePlatform(){
+  const name=document.getElementById('pName').value.trim();
+  if(!name){alert('Platformnavn er påkrævet.');return;}
+  state.platforms.push({id:uid(),name,emoji:pickedEmoji,color:pickedColor});
+  save();renderSidebar();renderExistingPlatforms();
+  document.getElementById('pName').value='';
+  if(selectedCompanyId)renderPlatformTabs();
+}
+function deletePlatform(id){
+  if(state.campaigns.find(c=>c.platform===id)){alert('Platformen er i brug og kan ikke slettes.');return;}
+  state.platforms=state.platforms.filter(p=>p.id!==id);
+  save();renderSidebar();renderExistingPlatforms();
+  if(selectedCompanyId){renderPlatformTabs();renderBoard();}
+}
+
+// ─── CAMPAIGN MODAL ──────────────────────────────────────────────────────────
+function renderPlatformSelector(){
+  document.getElementById('platformSelectorGrid').innerHTML=state.platforms.map(p=>{
+    const sel=modalPlatformId===p.id;
+    return `<button class="platform-opt ${sel?'selected':''}" onclick="setModalPlatform('${p.id}')"
+      style="${sel?`border-color:${p.color};background:${p.color}18;color:${p.color}`:''}">
+      ${p.emoji} ${esc(p.name)}
+    </button>`;
+  }).join('');
+}
+function setModalPlatform(id){modalPlatformId=id;renderPlatformSelector();}
+
+function openCampaignModal(id=null){
+  editingCampaignId=id;
+  document.getElementById('campaignModalTitle').textContent=id?'Rediger Kampagne':'Ny Kampagne';
+  document.getElementById('btnDeleteCampaign').style.display=id?'inline-flex':'none';
+  if(id){
+    const c=state.campaigns.find(x=>x.id===id);
+    modalPlatformId=c.platform||state.platforms[0]?.id;
+    document.getElementById('fName').value=c.name;
+    document.getElementById('fBudget').value=c.budget||'';
+    document.getElementById('fStatus').value=c.status;
+    document.getElementById('fImpressions').value=c.impressions||'';
+    document.getElementById('fClicks').value=c.clicks||'';
+    document.getElementById('fSpend').value=c.spend||'';
+    document.getElementById('fExtra').value=c.extra||'';
+    document.getElementById('fFollowup').value=c.followup||'';
+    document.getElementById('fLastFollowup').value=c.lastFollowup||'';
+  } else {
+    modalPlatformId=state.platforms[0]?.id||'google';
+    ['fName','fBudget','fImpressions','fClicks','fSpend','fExtra','fFollowup','fLastFollowup'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('fStatus').value='active';
+  }
+  renderPlatformSelector();
+  document.getElementById('campaignModalOverlay').classList.add('open');
+}
+function closeCampaignModal(){document.getElementById('campaignModalOverlay').classList.remove('open');editingCampaignId=null;}
+function closeBgCampaign(e){if(e.target===document.getElementById('campaignModalOverlay'))closeCampaignModal();}
+function saveCampaign(){
+  const name=document.getElementById('fName').value.trim();
+  if(!name){alert('Kampagnenavn er påkrævet.');return;}
+  if(!selectedCompanyId){alert('Vælg et firma først.');return;}
+  const data={
+    platform:modalPlatformId,name,
+    budget:document.getElementById('fBudget').value||'0',
+    status:document.getElementById('fStatus').value,
+    impressions:document.getElementById('fImpressions').value||'',
+    clicks:document.getElementById('fClicks').value||'',
+    spend:parseFloat(document.getElementById('fSpend').value)||0,
+    extra:document.getElementById('fExtra').value,
+    followup:document.getElementById('fFollowup').value,
+    lastFollowup:document.getElementById('fLastFollowup').value,
+  };
+  if(editingCampaignId){
+    Object.assign(state.campaigns.find(x=>x.id===editingCampaignId),data);
+  } else {
+    state.campaigns.unshift({id:uid(),companyId:selectedCompanyId,notes:[],created:Date.now(),...data});
+  }
+  save();closeCampaignModal();renderSidebar();renderBoard();
+}
+function deleteCampaignFromModal(){
+  if(!confirm('Er du sikker på, at du vil slette denne kampagne?'))return;
+  state.campaigns=state.campaigns.filter(c=>c.id!==editingCampaignId);
+  save();closeCampaignModal();renderSidebar();renderBoard();
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+renderSidebar();
+if(state.companies.length) selectCompany(state.companies[0].id);
+</script>
+</body>
+</html>
